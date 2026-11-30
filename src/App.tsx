@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import './App.css';
+import { APP_COMMIT, APP_NAME, APP_VERSION, BUILD_DATE, SCHEMA_VERSION } from './config';
 import { StoreProvider, useStore } from './state/store';
 import type { Bucket } from './model/types';
 import { bucketBalances, bucketSpent, fundedOf } from './model/calculations';
@@ -277,8 +278,22 @@ function Shell() {
         />
       )}
 
+      <VersionLabel />
+
       <UndoToast />
     </div>
+  );
+}
+
+/** Which build this is — to tell versions apart after an update. */
+function VersionLabel() {
+  const built = new Date(BUILD_DATE).toLocaleString();
+  return (
+    <footer className="app-footer muted small">
+      <span title={`Compilado el ${built}`}>
+        {APP_NAME} v{APP_VERSION} · {APP_COMMIT} · datos v{SCHEMA_VERSION}
+      </span>
+    </footer>
   );
 }
 

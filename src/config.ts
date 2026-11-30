@@ -3,6 +3,11 @@
 
 export const APP_NAME = 'Ahorros';
 
+/** Release number (package.json), commit and build time — set by vite.config.ts. */
+export const APP_VERSION = __APP_VERSION__;
+export const APP_COMMIT = __APP_COMMIT__;
+export const BUILD_DATE = __BUILD_DATE__;
+
 /** Suggested filename when the user creates a new data file. */
 export const DATA_FILE_NAME = 'savings.json';
 
