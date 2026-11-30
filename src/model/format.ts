@@ -45,3 +45,29 @@ export function todayISO(): string {
   const offset = now.getTimezoneOffset() * 60_000;
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
 }
+
+/** Currency without cents when the amount is whole — for round goal amounts like "$400,000". */
+export function formatAmount(amount: number, currency: string, locale: string): string {
+  const whole = Number.isInteger(amount);
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(amount);
+}
+
+/** "mar 2027" for a YYYY-MM-DD date — estimates are only meaningful to the month. */
+export function formatMonth(iso: string, locale: string): string {
+  const [y, m] = iso.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(
+    new Date(y, (m ?? 1) - 1, 1),
+  );
+}
+
+/** "mar 2027" or "mar – may 2027" for an estimate range. */
+export function formatMonthRange(from: string, to: string, locale: string): string {
+  const a = formatMonth(from, locale);
+  const b = formatMonth(to, locale);
+  return a === b ? a : `${a} – ${b}`;
+}

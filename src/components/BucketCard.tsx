@@ -1,4 +1,5 @@
 import type { Bucket, Movement } from '../model/types';
+import type { BucketGoalState } from '../model/motivation';
 import {
   fundedOf,
   goalProgress,
@@ -23,6 +24,8 @@ interface BucketCardProps {
   balance: number;
   spent: number; // already spent on this bucket's purpose (positive)
   movements: Movement[]; // all movements (filtered inside for this bucket)
+  /** Whether this goal was reached before, and whether it's still there. */
+  goalState: BucketGoalState;
   currency: string;
   locale: string;
   expanded: boolean;
@@ -39,6 +42,7 @@ export function BucketCard({
   balance,
   spent,
   movements,
+  goalState,
   currency,
   locale,
   expanded,
@@ -54,7 +58,10 @@ export function BucketCard({
   const covered = fundedOf(bucket, balance, spent);
   const countedSpent = covered - balance; // 0 for ongoing funds, where spends don't count
   const progress = goalProgress(bucket.goalAmount, covered);
-  const status = goalStatus(progress);
+  // Once a goal has been reached, dropping below it is a refill to do, not a
+  // failure — so the card turns amber instead of red, and says so.
+  const rawStatus = goalStatus(progress);
+  const status = goalState.kind === 'below' && rawStatus !== 'reached' ? 'mid' : rawStatus;
   const remaining = remainingToGoal(bucket.goalAmount, covered);
   const excess = covered - bucket.goalAmount;
   const points = historySeries(bucket.id, movements);
@@ -73,6 +80,11 @@ export function BucketCard({
         <div className="card-title">
           <h3>{bucket.name}</h3>
           <span className="tag">{accountLabel(bucket.account)}</span>
+          {!bucket.countsAsWealth && (
+            <span className="tag" title="No cuenta para tus hitos de patrimonio">
+              Reserva
+            </span>
+          )}
         </div>
         <button type="button" className="icon-btn" onClick={onEdit} aria-label="Editar bucket">
           ✎
@@ -116,7 +128,13 @@ export function BucketCard({
         </div>
       )}
       <div className="status-label" data-status={status}>
-        {STATUS_LABEL[status]}
+        {goalState.kind === 'below'
+          ? bucket.goalType === 'ongoing'
+            ? `Por rellenar: faltan ${formatCurrency(goalState.missing, currency, locale)} · lograda el ${formatDate(goalState.achievement.achievedOn, locale)}`
+            : `Meta lograda el ${formatDate(goalState.achievement.achievedOn, locale)} · hoy debajo`
+          : goalState.kind === 'maintained'
+            ? `Meta cumplida el ${formatDate(goalState.achievement.achievedOn, locale)} 🎉`
+            : STATUS_LABEL[status]}
       </div>
 
       <div className="card-actions">

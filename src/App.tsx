@@ -2,7 +2,8 @@ import { useState } from 'react';
 import './App.css';
 import { StoreProvider, useStore } from './state/store';
 import type { Bucket } from './model/types';
-import { bucketBalances, bucketSpent } from './model/calculations';
+import { bucketBalances, bucketSpent, fundedOf } from './model/calculations';
+import { bucketGoalState, pendingAchievements } from './model/motivation';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { BucketCard } from './components/BucketCard';
@@ -11,6 +12,10 @@ import { MovementForm, type EntryMode } from './components/MovementForm';
 import { FileGate } from './components/FileGate';
 import { Modal } from './components/Modal';
 import { UndoToast } from './components/UndoToast';
+import { MotivationPanel } from './components/MotivationPanel';
+import { MotivationSetup } from './components/MotivationSetup';
+import { AchievementModal } from './components/AchievementModal';
+import { AchievementsView } from './components/AchievementsView';
 import type { Movement } from './model/types';
 
 type ModalState =
@@ -18,7 +23,9 @@ type ModalState =
   | { kind: 'bucket-create' }
   | { kind: 'bucket-edit'; bucket: Bucket }
   | { kind: 'movement'; bucket: Bucket; mode: EntryMode }
-  | { kind: 'movement-edit'; bucket: Bucket; movement: Movement };
+  | { kind: 'movement-edit'; bucket: Bucket; movement: Movement }
+  | { kind: 'motivation-setup' }
+  | { kind: 'achievements' };
 
 function Shell() {
   const store = useStore();
@@ -33,12 +40,18 @@ function Shell() {
     updateMovement,
     removeMovement,
     reorderBuckets,
+    updateMotivation,
+    saveAchievements,
+    removeAchievement,
+    setWealthBuckets,
   } = store;
 
   const [modal, setModal] = useState<ModalState>({ kind: 'none' });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // Pending achievements the user put off with "Más tarde" during this session.
+  const [laterKey, setLaterKey] = useState<string | null>(null);
 
   if (status === 'loading') {
     return <div className="center-screen muted">Cargando…</div>;
@@ -52,6 +65,12 @@ function Shell() {
   const activeBuckets = data.buckets
     .filter((b) => !b.archived)
     .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const pending = pendingAchievements(data);
+  const pendingKey = pending.map((p) => `${p.scope}:${p.refId}:${p.target}`).join('|');
+  // Celebrate only when nothing else is open, and come back if something new is reached.
+  const showAchievement =
+    pending.length > 0 && modal.kind === 'none' && !store.readOnly && laterKey !== pendingKey;
 
   function toggleExpand(id: string) {
     setExpanded((prev) => {
@@ -89,6 +108,11 @@ function Shell() {
       )}
 
       <main className="content">
+        <MotivationPanel
+          data={data}
+          onSetup={() => setModal({ kind: 'motivation-setup' })}
+          onShowAchievements={() => setModal({ kind: 'achievements' })}
+        />
         <Dashboard data={data} />
 
         {activeBuckets.length === 0 ? (
@@ -142,6 +166,11 @@ function Shell() {
                   balance={balances.get(bucket.id) ?? 0}
                   spent={spends.get(bucket.id) ?? 0}
                   movements={data.movements}
+                  goalState={bucketGoalState(
+                    data,
+                    bucket,
+                    fundedOf(bucket, balances.get(bucket.id) ?? 0, spends.get(bucket.id) ?? 0),
+                  )}
                   currency={data.currency}
                   locale={data.locale}
                   expanded={expanded.has(bucket.id)}
@@ -216,6 +245,36 @@ function Shell() {
             onClose={() => setModal({ kind: 'none' })}
           />
         </Modal>
+      )}
+
+      {modal.kind === 'motivation-setup' && (
+        <Modal title="Tus metas" onClose={() => setModal({ kind: 'none' })}>
+          <MotivationSetup
+            data={data}
+            onSave={(wealthIds, patch) => {
+              setWealthBuckets(wealthIds);
+              updateMotivation(patch);
+            }}
+            onClose={() => setModal({ kind: 'none' })}
+          />
+        </Modal>
+      )}
+
+      {modal.kind === 'achievements' && (
+        <Modal title="Logros" onClose={() => setModal({ kind: 'none' })}>
+          <AchievementsView data={data} onRemove={removeAchievement} />
+        </Modal>
+      )}
+
+      {showAchievement && (
+        <AchievementModal
+          key={pendingKey}
+          pending={pending}
+          currency={data.currency}
+          locale={data.locale}
+          onSave={saveAchievements}
+          onLater={() => setLaterKey(pendingKey)}
+        />
       )}
 
       <UndoToast />
