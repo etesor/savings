@@ -35,6 +35,7 @@ export function BucketForm({
   const [goal, setGoal] = useState<number | null>(initial ? initial.goalAmount : null);
   const [goalType, setGoalType] = useState<GoalType>(initial?.goalType ?? 'target');
   const [account, setAccount] = useState<Account>(initial?.account ?? 'bank');
+  const [countsAsWealth, setCountsAsWealth] = useState(initial?.countsAsWealth ?? true);
 
   const [color, setColor] = useState(initial?.color ?? BUCKET_COLORS[0]);
   const [initialAmount, setInitialAmount] = useState<number | null>(null);
@@ -53,7 +54,7 @@ export function BucketForm({
     const goalAmount = goal ?? 0;
 
     if (initial) {
-      onUpdate({ ...initial, name: name.trim(), goalAmount, goalType, account, color });
+      onUpdate({ ...initial, name: name.trim(), goalAmount, goalType, account, color, countsAsWealth });
     } else {
       onCreate({
         name,
@@ -61,6 +62,7 @@ export function BucketForm({
         goalType,
         account,
         color,
+        countsAsWealth,
         initialAmount: initialAmount ?? 0,
         initialDate,
       });
@@ -138,6 +140,21 @@ export function BucketForm({
           </button>
         </div>
       </div>
+
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={countsAsWealth}
+          onChange={(e) => setCountsAsWealth(e.target.checked)}
+        />
+        <span>
+          Cuenta como patrimonio
+          <span className="muted small block">
+            Desmárcalo para dinero ya comprometido (pago de tarjeta, fondo de vacaciones). Así
+            no infla tus hitos.
+          </span>
+        </span>
+      </label>
 
       <div className="field">
         <span>Color</span>

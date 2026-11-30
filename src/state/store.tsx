@@ -1,6 +1,15 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Account, AppData, Bucket, GoalType, Movement, MovementKind } from '../model/types';
+import type {
+  Account,
+  Achievement,
+  AppData,
+  Bucket,
+  GoalType,
+  Motivation,
+  Movement,
+  MovementKind,
+} from '../model/types';
 import { createEmptyData } from '../model/types';
 import { todayISO } from '../model/format';
 import * as storage from '../storage/storage';
@@ -18,7 +27,11 @@ type Action =
   | { type: 'addMovement'; movement: Movement }
   | { type: 'updateMovement'; movement: Movement }
   | { type: 'removeMovement'; id: string }
-  | { type: 'reorderBuckets'; orderedIds: string[] };
+  | { type: 'reorderBuckets'; orderedIds: string[] }
+  | { type: 'updateMotivation'; patch: Partial<Motivation> }
+  | { type: 'addAchievements'; achievements: Achievement[] }
+  | { type: 'removeAchievement'; id: string }
+  | { type: 'setWealthBuckets'; wealthIds: string[] };
 
 function reducer(state: AppData, action: Action): AppData {
   switch (action.type) {
@@ -70,6 +83,33 @@ function reducer(state: AppData, action: Action): AppData {
         ),
       };
     }
+    case 'updateMotivation':
+      return { ...state, motivation: { ...state.motivation, ...action.patch } };
+    case 'addAchievements':
+      return {
+        ...state,
+        motivation: {
+          ...state.motivation,
+          achievements: [...state.motivation.achievements, ...action.achievements],
+        },
+      };
+    case 'removeAchievement':
+      return {
+        ...state,
+        motivation: {
+          ...state.motivation,
+          achievements: state.motivation.achievements.filter((a) => a.id !== action.id),
+        },
+      };
+    case 'setWealthBuckets': {
+      const wealth = new Set(action.wealthIds);
+      return {
+        ...state,
+        buckets: state.buckets.map((b) =>
+          b.archived ? b : { ...b, countsAsWealth: wealth.has(b.id) },
+        ),
+      };
+    }
     default:
       return state;
   }
@@ -83,6 +123,7 @@ export interface NewBucketInput {
   goalType: GoalType;
   account: Account;
   color: string;
+  countsAsWealth: boolean;
   initialAmount?: number;
   initialDate?: string;
 }
@@ -94,6 +135,9 @@ export interface NewMovementInput {
   note: string;
   kind: MovementKind;
 }
+
+/** An achievement as the completion screen hands it over, before it gets an id. */
+export type NewAchievement = Omit<Achievement, 'id' | 'acknowledgedAt'>;
 
 export type StoreStatus = 'loading' | 'welcome' | 'needs-permission' | 'ready';
 export type StorageMode = 'file' | 'local';
@@ -124,6 +168,11 @@ interface StoreValue {
   updateMovement: (movement: Movement) => void;
   removeMovement: (id: string) => void;
   reorderBuckets: (orderedIds: string[]) => void;
+  // motivation
+  updateMotivation: (patch: Partial<Motivation>) => void;
+  saveAchievements: (items: NewAchievement[]) => void;
+  removeAchievement: (id: string) => void;
+  setWealthBuckets: (wealthIds: string[]) => void;
   // backup
   exportBackup: () => void;
   importBackup: (file: File) => Promise<void>;
@@ -298,6 +347,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       color: input.color,
       sortOrder: nextSortOrder(data.buckets),
       archived: false,
+      countsAsWealth: input.countsAsWealth,
       createdAt: now,
     };
     let initial: Movement | undefined;
@@ -355,6 +405,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'reorderBuckets', orderedIds });
   }
 
+  function updateMotivation(patch: Partial<Motivation>) {
+    dispatch({ type: 'updateMotivation', patch });
+  }
+
+  function saveAchievements(items: NewAchievement[]) {
+    if (items.length === 0) return;
+    const now = new Date().toISOString();
+    dispatch({
+      type: 'addAchievements',
+      achievements: items.map((item) => ({ ...item, id: uid(), acknowledgedAt: now })),
+    });
+  }
+
+  function removeAchievement(id: string) {
+    pushUndo('Logro eliminado');
+    dispatch({ type: 'removeAchievement', id });
+  }
+
+  function setWealthBuckets(wealthIds: string[]) {
+    dispatch({ type: 'setWealthBuckets', wealthIds });
+  }
+
   function exportBackup() {
     storage.downloadBackup(data);
   }
@@ -385,6 +457,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateMovement,
     removeMovement,
     reorderBuckets,
+    updateMotivation,
+    saveAchievements,
+    removeAchievement,
+    setWealthBuckets,
     exportBackup,
     importBackup,
     pendingUndo: pendingUndo ? { label: pendingUndo.label } : null,
