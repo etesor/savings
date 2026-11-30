@@ -99,8 +99,20 @@ export async function importFromFile(file: File): Promise<AppData> {
 // --- Validation / migration -----------------------------------------------
 
 /**
+ * True when the data was written by a newer version of the app than this one.
+ * Such data must never be written back: this build doesn't know every field the
+ * newer one relies on, so a save could silently lose them.
+ */
+export function isFromNewerApp(data: AppData): boolean {
+  return data.schemaVersion > SCHEMA_VERSION;
+}
+
+/**
  * Coerces arbitrary parsed JSON into a valid AppData, filling defaults and
  * dropping malformed records. This is the one place old files get migrated.
+ *
+ * Fields this version doesn't know about are kept as-is (the `...obj` spreads),
+ * so a file saved by a newer version survives being opened by an older one.
  */
 function normalize(raw: unknown): AppData {
   const base = createEmptyData();
@@ -108,6 +120,7 @@ function normalize(raw: unknown): AppData {
   const obj = raw as Partial<AppData>;
 
   return {
+    ...obj,
     schemaVersion: typeof obj.schemaVersion === 'number' ? obj.schemaVersion : SCHEMA_VERSION,
     currency: typeof obj.currency === 'string' && obj.currency ? obj.currency : DEFAULT_CURRENCY,
     locale: typeof obj.locale === 'string' && obj.locale ? obj.locale : DEFAULT_LOCALE,
@@ -118,6 +131,7 @@ function normalize(raw: unknown): AppData {
 
 function fillBucket(b: Bucket, index: number): Bucket {
   return {
+    ...b,
     id: b.id,
     name: b.name,
     goalAmount: b.goalAmount,
@@ -136,6 +150,7 @@ function fillBucket(b: Bucket, index: number): Bucket {
 
 function fillMovement(m: Movement): Movement {
   return {
+    ...m,
     id: m.id,
     bucketId: m.bucketId,
     date: m.date,

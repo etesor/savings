@@ -80,6 +80,14 @@ function Shell() {
     <div className="app">
       <Header onNewBucket={() => setModal({ kind: 'bucket-create' })} />
 
+      {store.readOnly && (
+        <div className="readonly-banner" role="alert">
+          <strong>Actualiza la app.</strong> Estos datos se guardaron con una versión más
+          nueva. Puedes verlos, pero los cambios no se guardarán hasta que recargues con la
+          versión actual.
+        </div>
+      )}
+
       <main className="content">
         <Dashboard data={data} />
 

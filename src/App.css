@@ -785,3 +785,14 @@ button.mv-note:hover {
     font-size: 2.1rem;
   }
 }
+
+/* ------- Read-only (data from a newer app version) ------- */
+.readonly-banner {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--status-mid);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--status-mid) 12%, var(--surface));
+  color: var(--text);
+  line-height: 1.4;
+}

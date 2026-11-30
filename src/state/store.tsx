@@ -104,6 +104,11 @@ interface StoreValue {
   storageMode: StorageMode;
   fsSupported: boolean;
   fileName: string | null;
+  /**
+   * The loaded data comes from a newer version of the app. Nothing is saved while
+   * this is true, so this older build can't overwrite fields it doesn't understand.
+   */
+  readOnly: boolean;
   // storage / connection
   connectExistingFile: () => Promise<void>;
   connectNewFile: () => Promise<void>;
@@ -192,6 +197,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const readOnly = storage.isFromNewerApp(data);
+
   // Persist on every change: always mirror to localStorage (synchronous, durable),
   // and debounce-write to the file when connected.
   useEffect(() => {
@@ -200,6 +207,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persistedOnce.current = true; // the first "ready" render is the load itself
       return;
     }
+    if (readOnly) return; // never write back data from a newer app version
     storage.writeLocal(data);
     if (storageMode === 'file' && handleRef.current) {
       const handle = handleRef.current;
@@ -211,7 +219,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
       }, 500);
     }
-  }, [data, status, storageMode]);
+  }, [data, status, storageMode, readOnly]);
 
   async function finishConnect(handle: FileSystemFileHandle, loaded: AppData) {
     handleRef.current = handle;
@@ -363,6 +371,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     storageMode,
     fsSupported: storage.fsSupported,
     fileName,
+    readOnly,
     connectExistingFile,
     connectNewFile,
     reconnect,
