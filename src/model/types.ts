@@ -38,6 +38,12 @@ export interface Bucket {
   /** Manual ordering on the dashboard. */
   sortOrder: number;
   archived: boolean;
+  /**
+   * Whether this money counts as wealth you're building (savings, investments,
+   * retirement) rather than money already committed to spending (a card payment,
+   * a holiday fund). Only wealth buckets move the milestones and the North Star.
+   */
+  countsAsWealth: boolean;
   createdAt: string; // ISO timestamp
 }
 
@@ -54,6 +60,60 @@ export interface Movement {
   createdAt: string; // ISO timestamp (when the record was entered)
 }
 
+/** One rung of the wealth ladder: a total to reach across all wealth buckets. */
+export interface Milestone {
+  id: string;
+  amount: number;
+  /** What the user promised themselves for reaching it. Free text, optional. */
+  celebration: string;
+}
+
+/** The big, long-term destination. Never moves on its own once reached. */
+export interface NorthStar {
+  id: string;
+  name: string;
+  amount: number;
+  celebration: string;
+  activatedAt: string; // ISO timestamp
+}
+
+export type AchievementScope = 'wealth' | 'northStar' | 'bucket';
+
+/**
+ * A goal the user reached, recorded once and kept forever. Stored rather than
+ * derived on purpose: later market drops, withdrawals or edits to old movements
+ * must not erase it.
+ */
+export interface Achievement {
+  id: string;
+  scope: AchievementScope;
+  /** Milestone id, NorthStar id, or bucket id — depending on scope. */
+  refId: string;
+  name: string;
+  target: number;
+  /** YYYY-MM-DD: the first day the target was reached. */
+  achievedOn: string;
+  /** ISO timestamp of when the user saw and saved it. */
+  acknowledgedAt: string;
+  /** How much there was on `achievedOn`. */
+  amountAtCompletion: number;
+  note: string;
+  celebration: string;
+}
+
+export interface Motivation {
+  northStar: NorthStar | null;
+  /** The ladder of wealth milestones, any order (sorted when read). */
+  milestones: Milestone[];
+  achievements: Achievement[];
+  /** How much the user intends to save per month. 0 = not set. */
+  monthlyPlan: number;
+}
+
+export function createEmptyMotivation(): Motivation {
+  return { northStar: null, milestones: [], achievements: [], monthlyPlan: 0 };
+}
+
 export interface AppData {
   schemaVersion: number;
   /** ISO 4217 code, e.g. "MXN". */
@@ -62,6 +122,7 @@ export interface AppData {
   locale: string;
   buckets: Bucket[];
   movements: Movement[];
+  motivation: Motivation;
 }
 
 export function createEmptyData(): AppData {
@@ -71,5 +132,6 @@ export function createEmptyData(): AppData {
     locale: DEFAULT_LOCALE,
     buckets: [],
     movements: [],
+    motivation: createEmptyMotivation(),
   };
 }

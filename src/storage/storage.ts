@@ -4,8 +4,16 @@
 //                                if the file gets disconnected or the browser lacks FS support.
 
 import { DATA_FILE_NAME, DEFAULT_CURRENCY, DEFAULT_LOCALE, SCHEMA_VERSION } from '../config';
-import type { AppData, Bucket, Movement } from '../model/types';
-import { createEmptyData } from '../model/types';
+import type {
+  Achievement,
+  AppData,
+  Bucket,
+  Milestone,
+  Motivation,
+  Movement,
+  NorthStar,
+} from '../model/types';
+import { createEmptyData, createEmptyMotivation } from '../model/types';
 
 export const fsSupported = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 
@@ -121,12 +129,73 @@ function normalize(raw: unknown): AppData {
 
   return {
     ...obj,
-    schemaVersion: typeof obj.schemaVersion === 'number' ? obj.schemaVersion : SCHEMA_VERSION,
+    // Older files are migrated in memory and saved at the current version on the
+    // next write; a newer one keeps its number so the app stays read-only.
+    schemaVersion:
+      typeof obj.schemaVersion === 'number'
+        ? Math.max(obj.schemaVersion, SCHEMA_VERSION)
+        : SCHEMA_VERSION,
     currency: typeof obj.currency === 'string' && obj.currency ? obj.currency : DEFAULT_CURRENCY,
     locale: typeof obj.locale === 'string' && obj.locale ? obj.locale : DEFAULT_LOCALE,
     buckets: Array.isArray(obj.buckets) ? obj.buckets.filter(isBucket).map(fillBucket) : [],
     movements: Array.isArray(obj.movements) ? obj.movements.filter(isMovement).map(fillMovement) : [],
+    motivation: fillMotivation(obj.motivation),
   };
+}
+
+function fillMotivation(raw: unknown): Motivation {
+  const base = createEmptyMotivation();
+  if (typeof raw !== 'object' || raw === null) return base;
+  const m = raw as Partial<Motivation>;
+  return {
+    ...m,
+    northStar: isNorthStar(m.northStar) ? { ...m.northStar, celebration: str(m.northStar.celebration) } : null,
+    milestones: Array.isArray(m.milestones)
+      ? m.milestones.filter(isMilestone).map((x) => ({ ...x, celebration: str(x.celebration) }))
+      : [],
+    achievements: Array.isArray(m.achievements)
+      ? m.achievements.filter(isAchievement).map((a) => ({
+          ...a,
+          note: str(a.note),
+          celebration: str(a.celebration),
+          amountAtCompletion: typeof a.amountAtCompletion === 'number' ? a.amountAtCompletion : a.target,
+        }))
+      : [],
+    monthlyPlan: typeof m.monthlyPlan === 'number' && m.monthlyPlan > 0 ? m.monthlyPlan : 0,
+  };
+}
+
+function str(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function isMilestone(value: unknown): value is Milestone {
+  const m = value as Partial<Milestone>;
+  return typeof m?.id === 'string' && typeof m.amount === 'number' && m.amount > 0;
+}
+
+function isNorthStar(value: unknown): value is NorthStar {
+  const n = value as Partial<NorthStar>;
+  return (
+    typeof n?.id === 'string' &&
+    typeof n.name === 'string' &&
+    typeof n.amount === 'number' &&
+    n.amount > 0 &&
+    typeof n.activatedAt === 'string'
+  );
+}
+
+function isAchievement(value: unknown): value is Achievement {
+  const a = value as Partial<Achievement>;
+  return (
+    typeof a?.id === 'string' &&
+    (a.scope === 'wealth' || a.scope === 'northStar' || a.scope === 'bucket') &&
+    typeof a.refId === 'string' &&
+    typeof a.name === 'string' &&
+    typeof a.target === 'number' &&
+    typeof a.achievedOn === 'string' &&
+    typeof a.acknowledgedAt === 'string'
+  );
 }
 
 function fillBucket(b: Bucket, index: number): Bucket {
@@ -144,6 +213,9 @@ function fillBucket(b: Bucket, index: number): Bucket {
     color: typeof b.color === 'string' && b.color ? b.color : '#2563eb',
     sortOrder: typeof b.sortOrder === 'number' ? b.sortOrder : index,
     archived: b.archived === true,
+    // Every bucket counted toward the old overall total, so nothing changes until
+    // the user marks spending reserves as not-wealth.
+    countsAsWealth: b.countsAsWealth !== false,
     createdAt: typeof b.createdAt === 'string' ? b.createdAt : new Date().toISOString(),
   };
 }
