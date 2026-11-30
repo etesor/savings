@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "currency": "MXN",
   "locale": "es-MX",
   "buckets": [
@@ -12,6 +12,7 @@
       "color": "#16a34a",
       "sortOrder": 0,
       "archived": false,
+      "countsAsWealth": true,
       "createdAt": "2026-01-15T00:00:00.000Z"
     },
     {
@@ -23,6 +24,7 @@
       "color": "#2563eb",
       "sortOrder": 1,
       "archived": false,
+      "countsAsWealth": false,
       "createdAt": "2026-01-15T00:00:00.000Z"
     }
   ],
@@ -72,5 +74,46 @@
       "note": "Vuelos",
       "createdAt": "2026-04-02T00:00:00.000Z"
     }
-  ]
+  ],
+  "motivation": {
+    "northStar": {
+      "id": "example-star",
+      "name": "Mi gran meta",
+      "amount": 500000,
+      "celebration": "Algo memorable, ya presupuestado",
+      "activatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "milestones": [
+      {
+        "id": "example-m1",
+        "amount": 25000,
+        "celebration": "Mi comida favorita"
+      },
+      {
+        "id": "example-m2",
+        "amount": 50000,
+        "celebration": ""
+      },
+      {
+        "id": "example-m3",
+        "amount": 100000,
+        "celebration": "Un día de paseo"
+      }
+    ],
+    "achievements": [
+      {
+        "id": "example-a1",
+        "scope": "wealth",
+        "refId": "example-m1",
+        "name": "Patrimonio de $25,000",
+        "target": 25000,
+        "achievedOn": "2026-01-15",
+        "acknowledgedAt": "2026-01-15T00:00:00.000Z",
+        "amountAtCompletion": 30000,
+        "note": "El primer paso",
+        "celebration": "Mi comida favorita"
+      }
+    ],
+    "monthlyPlan": 10000
+  }
 }

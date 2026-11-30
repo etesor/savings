@@ -35,6 +35,28 @@ that **you** own — nothing is ever uploaded to a server.
   is reached.
 - **Backup**: one-click JSON export/import, works in any browser.
 
+### Motivation: milestones and achievements
+
+Far-off goals are easier to keep at when there's something to celebrate along the way.
+Under **Configurar metas** you set up:
+
+- **What counts as wealth.** Tick the buckets you're building (savings, investments) and
+  leave out money that's already committed (a card payment, a holiday fund). Only wealth
+  buckets move the milestones; the rest are tagged *Reserva*.
+- **A North Star**: one big, long-term destination.
+- **Milestones**: a ladder of totals on the way there. Only one is active at a time, and the
+  next one doesn't light up until you've celebrated the last.
+- **A monthly plan (optional)**: how much you intend to save per month. Together with your
+  actual pace over the last months, it gives a rough date range for the next milestone. This
+  is an estimate, not a promise: your real pace includes whatever the market did.
+
+When a milestone, the North Star or a bucket's goal is reached, the app asks you to save it
+as an **achievement**: the date, the amount, the celebration you planned, and an optional
+note. Achievements are kept for good. If the balance drops later, the goal shows
+*Logrado · hoy debajo* (or *Por rellenar* for a fund you maintain) rather than being undone.
+
+Nothing about your goals is built into the app; it all lives in your data file.
+
 ## How your data is stored
 
 The app uses the browser's **File System Access API** to read/write a real file you pick.
@@ -62,6 +84,7 @@ Other scripts:
 npm run build      # type-check + production build into ./dist
 npm run preview    # serve the production build locally (also a secure context)
 npm run lint       # oxlint
+npm test           # unit tests (vitest)
 ```
 
 ### First run
@@ -97,6 +120,15 @@ totals and the history chart don't care about the difference.
 Because `spent` is 0 for any bucket that has never had a `spend` movement, `funded`
 collapses to `balance` — which is why files written before this existed load with every
 number unchanged, and why switching a bucket's type is non-destructive and reversible.
+
+The `motivation` section holds the goals you set and the achievements you've saved.
+Achievements are the one thing that's *stored* rather than derived: they record a moment,
+so editing old movements later doesn't rewrite them. The derived numbers live in
+[`src/model/motivation.ts`](./src/model/motivation.ts).
+
+The app keeps fields it doesn't recognise. If it opens a file saved by a newer version
+(`schemaVersion` higher than its own), it shows the data but saves nothing, so an outdated
+copy can't overwrite fields it doesn't understand.
 
 ## Privacy note
 
